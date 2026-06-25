@@ -8,7 +8,7 @@ from datetime import datetime
 # Page configuration
 st.set_page_config(
     page_title="Hybrid RAG & Analytics Service",
-    page_icon="🎮",
+    page_icon="ðŸŽ®",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -200,11 +200,10 @@ def make_api_request(question: str, persona: str, model: str) -> Optional[Dict[s
             f"{API_URL}/query",
             json={
                 "question": question,
-                "persona": persona,
-                "model": model
+                "persona": persona
             },
             headers={"Content-Type": "application/json"},
-            timeout=60
+            timeout=30
         )
         response.raise_for_status()
         return response.json()
@@ -228,9 +227,9 @@ def display_loading_animation():
 def get_query_type_badge(query_type: str) -> str:
     """Get HTML for query type badge."""
     badges = {
-        "analytics": '<div class="query-badge analytics-badge">📊 Analytics Query</div>',
-        "semantic": '<div class="query-badge semantic-badge">📚 Semantic Query</div>',
-        "general": '<div class="query-badge general-badge">💡 General Query</div>'
+        "analytics": '<div class="query-badge analytics-badge">ðŸ“Š Analytics Query</div>',
+        "semantic": '<div class="query-badge semantic-badge">ðŸ“š Semantic Query</div>',
+        "general": '<div class="query-badge general-badge">ðŸ’¡ General Query</div>'
     }
     return badges.get(query_type, '<div class="query-badge general-badge">General Query</div>')
 
@@ -272,7 +271,7 @@ def main():
     st.markdown("""
     <h1 style="text-align: center; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); 
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
-    🎮 Hybrid RAG & Analytics Service
+    ðŸŽ® Hybrid RAG & Analytics Service
     </h1>
     <p style="text-align: center; color: #94a3b8; font-size: 1.1rem; margin-bottom: 2rem;">
     Intelligent query routing for gaming analytics and documentation
@@ -296,8 +295,8 @@ def main():
         # Model selection
         model = st.selectbox(
             "Select AI Model",
-            options=["gpt-4o-mini"],
-            format_func=lambda x: "GPT-4o Mini (Faster)",
+            options=["gemini-with-grok-fallback"],
+            format_func=lambda x: "Gemini Flash (Grok fallback)",
             help="Choose the AI model for processing"
         )
         
@@ -329,7 +328,7 @@ def main():
     
     with col2:
         st.markdown("### Ask Your Question")
-        st.info("ℹ️ SQL and RAG queries are multi-step workflows. It may take up to 40 seconds to get a final response. Please be patient.")
+        st.info("Analytics queries run locally. RAG and general AI responses may take longer depending on provider availability.")
         
         # Query input
         default_query = st.session_state.get('example_query', '')
@@ -392,13 +391,13 @@ def main():
             if health_response.status_code == 200:
                 health_data = health_response.json()
                 if health_data.get("status") == "healthy":
-                    st.success("✅ API Connected")
+                    st.success("âœ… API Connected")
                 else:
-                    st.error("❌ API Unhealthy")
+                    st.error("âŒ API Unhealthy")
             else:
-                st.error("❌ API Unreachable")
+                st.error("âŒ API Unreachable")
         except:
-            st.error("❌ API Offline")
+            st.error("âŒ API Offline")
 
 if __name__ == "__main__":
     main()

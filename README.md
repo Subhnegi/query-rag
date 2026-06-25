@@ -26,7 +26,7 @@ The application is built using FastAPI as the web framework and LangChain to orc
 
 Receive Query: The system accepts a natural language question and a persona (e.g., product_owner).
 
-Classify & Route: The QueryRouter uses an LLM (gpt-4o-mini) to classify the question into one of three categories:
+Classify & Route: The QueryRouter uses Gemini by default, with Grok as a fallback when configured, to classify the question into one of three categories:
 
 analytics: For questions requiring data aggregation, filtering, or metrics from a structured database.
 
@@ -71,7 +71,8 @@ Return Response: A structured JSON object containing the question, query type, f
 
 - Python 3.11 or higher
 - Docker
-- OpenAI API key
+- Gemini API key
+- xAI API key for optional Grok fallback
 
 ### Installation
 
@@ -85,7 +86,13 @@ cd fdj-rag-sql-assistant
 2. **Set up environment variables and local secrets**
 ```bash
 # Create .env file for backend
-echo "OPENAI_API_KEY=your-api-key-here" > .env
+echo "GEMINI_API_KEY=your-gemini-api-key-here" > .env
+echo "GROQ_API_KEY=your-groq-api-key-here" >> .env
+echo "XAI_API_KEY=your-xai-api-key-here" >> .env
+echo "GEMINI_MODEL=gemini-3.5-flash" >> .env
+echo "GEMINI_EMBEDDING_MODEL=gemini-embedding-2-preview" >> .env
+echo "GROQ_MODEL=llama-3.1-8b-instant" >> .env
+echo "GROK_MODEL=grok-3-latest" >> .env
 
 # (Optional, for local frontend) Add Streamlit secrets/config
 mkdir -p frontend/.streamlit
@@ -136,7 +143,7 @@ streamlit run streamlit_app.py --server.port 8501 --server.address 0.0.0.0
 
 ### 1. Select Configuration
 - **Persona**: Choose between "Product Owner" (technical responses) or "Marketing" (user-friendly responses)
-- **Model**: Select "GPT-4o Mini" (faster) or "GPT-4" (more capable) Currently configured only with GPT-4o Mini
+- **Model**: Gemini Flash is used first, GroqCloud is the recommended free-tier fallback, and xAI Grok is optional when `XAI_API_KEY` has credits
 
 ### 2. Enter Your Query
 Type your question in the text area. You can ask about:
@@ -164,7 +171,10 @@ Access your previous queries from the sidebar to rerun or reference them.
 - **LangChain**: LLM integration, prompt management, and tool coordination
 - **SQLite**: Lightweight database for product analytics data
 - **ChromaDB**: Vector database for semantic search
-- **OpenAI GPT-4o Mini**: Large language model for query understanding and response generation
+- **Gemini Flash**: Primary large language model for query understanding and response generation
+- **GroqCloud**: Recommended free-tier fallback for chat synthesis
+- **Grok**: Optional fallback chat model through xAI when Gemini calls fail or quota is exhausted
+- **Gemini Embeddings**: Embedding model for RAG document indexing and retrieval
 - **FastAPI**: High-performance web framework for API endpoints
 - **Python 3.11+**: Core programming language
 
@@ -174,7 +184,7 @@ Access your previous queries from the sidebar to rerun or reference them.
 
 ### Key Components
 
-1. **Query Router**: Classifies queries using GPT-4 into analytics, semantic, or general categories
+1. **Query Router**: Classifies queries using Gemini, with optional Grok fallback, into analytics, semantic, or general categories
 2. **SQL Agent**: Converts natural language to SQL queries with error handling
 3. **RAG Service**: Manages document ingestion and semantic search
 4. **Persona Manager**: Adapts responses based on selected persona
@@ -250,10 +260,12 @@ Enable connections to multiple remote data services:
    - Check your firewall settings
    - Verify the API_URL in frontend configuration
 
-2. **OpenAI API Errors**
-   - Verify your API key is set correctly in the home directory
-   - Check your OpenAI account credits
-   - Ensure you're using a valid model name
+2. **Gemini or Grok API Errors**
+   - Verify `GEMINI_API_KEY` is set correctly in `.env`
+   - Verify `GROQ_API_KEY` is set if you want the recommended GroqCloud free-tier fallback
+   - Verify `XAI_API_KEY` is set and funded if you want xAI Grok fallback
+   - Check your free-tier quota or account credits
+   - Ensure you're using valid model names in `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL`, and `GROK_MODEL`
 
 3. **Database Errors**
    - Run the database initialization if products.db doesn't exist

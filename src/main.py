@@ -4,11 +4,13 @@ from typing import Optional, Dict, Any, Literal, List
 import os
 from dotenv import load_dotenv
 import asyncio
+import json
 
 from src.database import DatabaseManager
 from src.sql_agent import SQLQueryAgent
 from src.rag_service import RAGService
 from src.query_router import QueryRouter
+from src.model_provider import get_chat_model
 
 # Load environment variables
 load_dotenv()
@@ -78,14 +80,14 @@ async def process_query(request: QueryRequest):
         if query_type == "analytics":
             # Use SQL agent for analytics queries
             sql_result = sql_agent.process_query(request.question)
-            
-            # Apply persona to the answer
-            personalized_answer = await apply_persona(
-                sql_result["answer"],
-                request.persona,
-                query_type,
-                request.question
-            )
+            personalized_answer = sql_result["answer"]
+            if os.getenv("ENABLE_AI_PERSONA_REWRITE", "").lower() == "true":
+                personalized_answer = await apply_persona(
+                    sql_result["answer"],
+                    request.persona,
+                    query_type,
+                    request.question
+                )
             
             response.update({
                 "answer": personalized_answer,
@@ -126,10 +128,9 @@ async def process_query(request: QueryRequest):
 
 async def apply_persona(answer: str, persona: str, query_type: str, question: str) -> str:
     """Apply persona styling to the answer."""
-    from langchain_openai import ChatOpenAI
     from langchain_core.prompts import ChatPromptTemplate
     
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=1)
+    llm = get_chat_model(temperature=1)
     
     persona_prompts = {
         "product_owner": """You are a technical product owner. Rewrite this answer to:
@@ -149,18 +150,21 @@ async def apply_persona(answer: str, persona: str, query_type: str, question: st
     
     prompt = ChatPromptTemplate.from_messages([
         ("system", persona_prompts.get(persona, persona_prompts["product_owner"])),
-        ("human", f"Original question: {question}\n\nOriginal answer: {answer}\n\nRewrite this answer according to your persona.")
+        ("human", "Original question: {question}\n\nOriginal answer: {answer}\n\nRewrite this answer according to your persona.")
     ])
     
-    response = await llm.ainvoke(prompt.format())
-    return response.content
+    try:
+        response = await llm.ainvoke(prompt.format(question=question, answer=answer))
+        return response.content
+    except Exception as e:
+        print(f"Persona rewrite failed: {e}")
+        return answer
 
 async def generate_general_response(question: str, persona: str) -> str:
     """Generate a general response for non-specific queries."""
-    from langchain_openai import ChatOpenAI
     from langchain_core.prompts import ChatPromptTemplate
     
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=1)
+    llm = get_chat_model(temperature=1)
     
     persona_context = {
         "product_owner": "You are a technical product owner focused on system architecture and performance.",
@@ -172,14 +176,25 @@ async def generate_general_response(question: str, persona: str) -> str:
         ("human", "{question}")
     ])
     
-    response = await llm.ainvoke(prompt.format(question=question))
-    return response.content
+    try:
+        response = await llm.ainvoke(prompt.format(question=question))
+        return response.content
+    except Exception as e:
+        print(f"General response generation failed: {e}")
+        return "I couldn't reach the configured AI provider. Please check the API key, model name, and free-tier quota."
 
 def parse_sql_results(raw_results: str) -> Optional[List[Dict]]:
     """Parse SQL results into structured format."""
     if not raw_results:
         return None
     
+    try:
+        parsed = json.loads(raw_results)
+        if isinstance(parsed, list):
+            return parsed
+    except Exception:
+        pass
+
     try:
         # Simple parsing for common result formats
         lines = raw_results.strip().split('\n')

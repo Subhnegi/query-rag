@@ -1,7 +1,8 @@
 from typing import Literal
-from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel
+
+from src.model_provider import get_structured_chat_model
 
 class QueryClassification(BaseModel):
     query_type: Literal["analytics", "semantic", "general"]
@@ -9,13 +10,55 @@ class QueryClassification(BaseModel):
     reasoning: str
 
 class QueryRouter:
-    def __init__(self, model: str = "gpt-4o-mini"):
-        self.llm = ChatOpenAI(model=model, temperature=1)
+    def __init__(self, model: str = None):
+        self.model = model
+        self.llm = None
+
+    def _get_llm(self):
+        if self.llm is None:
+            self.llm = get_structured_chat_model(QueryClassification, model=self.model)
+        return self.llm
+
+    def _classify_with_rules(self, question: str) -> str | None:
+        question_lower = question.lower()
+
+        analytics_terms = {
+            "average",
+            "avg",
+            "count",
+            "country",
+            "filter",
+            "greater than",
+            "how many",
+            "less than",
+            "segment",
+            "sum",
+            "total",
+            "turnover",
+        }
+        semantic_terms = {
+            "how do i play",
+            "mechanic",
+            "payout",
+            "rule",
+            "side bet",
+            "wild symbol",
+        }
+
+        if any(term in question_lower for term in analytics_terms):
+            return "analytics"
+        if any(term in question_lower for term in semantic_terms):
+            return "semantic"
+
+        return None
         
     async def classify_query(self, question: str) -> str:
         """Classify query as analytics, semantic, or general."""
-        
-        structured_llm = self.llm.with_structured_output(QueryClassification)
+        rule_based_type = self._classify_with_rules(question)
+        if rule_based_type:
+            print(f"Query: {question}")
+            print(f"Rule-based classification: {rule_based_type}")
+            return rule_based_type
         
         classification_prompt = ChatPromptTemplate.from_messages([
             ("system", """You are a query classifier for a gaming analytics platform.
@@ -52,9 +95,13 @@ class QueryRouter:
             ("human", "Classify this query: {question}")
         ])
         
-        result = await structured_llm.ainvoke(
-            classification_prompt.format(question=question)
-        )
+        try:
+            result = await self._get_llm().ainvoke(
+                classification_prompt.format(question=question)
+            )
+        except Exception as e:
+            print(f"LLM classification failed: {e}")
+            return "general"
         
         # Log classification for debugging
         print(f"Query: {question}")
